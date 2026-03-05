@@ -1,0 +1,15 @@
+{
+  "name": "ostrovok-uverennosti",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Островок уверенности — сайт психологического комфорта школьника",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}

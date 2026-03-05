@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Островок уверенности</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;600;700;800&family=Montserrat:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="ambient">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+    </div>
+
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Сайт психологического комфорта школьника</p>
+        <h1>Островок уверенности</h1>
+      </div>
+      <div class="pulse">
+        <span></span>
+        <span></span>
+        <span></span>
+        <p>Твой безопасный ритм</p>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="menu">
+        <button class="menu-btn active" data-target="puzzles">Поиграть</button>
+        <button class="menu-btn" data-target="music">Музыка</button>
+        <button class="menu-btn" data-target="videos">Видео</button>
+        <button class="menu-btn" data-target="photos">Картинки</button>
+        <button class="menu-btn" data-target="chat">ИИ психолог</button>
+      </aside>
+
+      <section class="content">
+        <section class="panel active" id="puzzles">
+          <div class="panel-head">
+            <h2>Игры и головоломки</h2>
+            <p>
+              Выбирай настроение: логика, стратегия или спокойный ритм. Играй против
+              бота и прокачивай уверенность.
+            </p>
+          </div>
+
+          <div class="puzzle-grid">
+            <div class="puzzle-card" data-game="tictactoe">
+              <h3>Крестики-нолики</h3>
+              <p>Классика, чтобы потренировать стратегию.</p>
+            </div>
+            <div class="puzzle-card" data-game="connect4">
+              <h3>Четыре в ряд</h3>
+              <p>Собери линию раньше соперника.</p>
+            </div>
+            <div class="puzzle-card" data-game="battleship">
+              <h3>Морской бой</h3>
+              <p>Найди корабли бота на карте.</p>
+            </div>
+            <div class="puzzle-card" data-game="hangman">
+              <h3>Висельница</h3>
+              <p>Угадай слово до того, как закончатся попытки.</p>
+            </div>
+            <div class="puzzle-card" data-game="billiard">
+              <h3>Бильярд</h3>
+              <p>Плавный ритм, точность и спокойствие.</p>
+            </div>
+          </div>
+
+          <div class="game-zone">
+            <div class="game-header">
+              <div>
+                <h3 id="game-title">Выбери игру</h3>
+                <p id="game-desc">Нажми на карточку, чтобы начать.</p>
+              </div>
+              <div class="difficulty">
+                <label for="difficulty">Сложность бота</label>
+                <select id="difficulty">
+                  <option value="easy">Лёгкая</option>
+                  <option value="medium">Средняя</option>
+                  <option value="hard">Сложная</option>
+                </select>
+              </div>
+            </div>
+            <div class="game-area" id="game-area">
+              <div class="game-placeholder">
+                <p>Здесь появится выбранная игра.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" id="music">
+          <div class="panel-head">
+            <h2>Музыка</h2>
+            <p>Нежные треки, которые помогают настроиться на уверенность.</p>
+          </div>
+          <div class="media-list" id="music-list"></div>
+          <div class="player">
+            <audio id="music-player" controls></audio>
+          </div>
+        </section>
+
+        <section class="panel" id="videos">
+          <div class="panel-head">
+            <h2>Видео</h2>
+            <p>Короткие ролики, чтобы переключиться и вдохнуть глубже.</p>
+          </div>
+          <div class="media-list" id="video-list"></div>
+          <div class="player">
+            <video id="video-player" controls></video>
+          </div>
+        </section>
+
+        <section class="panel" id="photos">
+          <div class="panel-head">
+            <h2>Картинки</h2>
+            <p>Листай вправо и влево. Подбирай то, что подходит тебе сегодня.</p>
+          </div>
+          <div class="photo-slider" id="photo-slider">
+            <button class="slider-btn" id="photo-prev">←</button>
+            <div class="photo-frame">
+              <img id="photo-image" alt="Фото настроения" />
+            </div>
+            <button class="slider-btn" id="photo-next">→</button>
+          </div>
+          <p class="hint">Свайпни влево или вправо на мобильном.</p>
+        </section>
+
+        <section class="panel" id="chat">
+          <div class="panel-head">
+            <h2>ИИ психолог</h2>
+            <p>
+              Здесь можно обсудить личные переживания. Ассистент отвечает мягко и
+              помогает найти шаги поддержки. Вопросы с грубостью будут
+              перенаправлены на переформулировку.
+            </p>
+          </div>
+
+          <div class="chat-box">
+            <div class="chat-messages" id="chat-messages"></div>
+            <div class="chat-input">
+              <textarea
+                id="chat-text"
+                rows="3"
+                placeholder="Напиши, что волнует тебя сегодня..."
+              ></textarea>
+              <button id="chat-send">Отправить</button>
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>Островок уверенности — пространство заботы и спокойствия.</p>
+    </footer>
+
+    <script src="/js/app.js" defer></script>
+  </body>
+</html>
