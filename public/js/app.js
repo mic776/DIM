@@ -592,36 +592,58 @@ function initConnect4(container) {
 function initBattleship(container) {
   const size = 6;
   const ships = [3, 2, 2];
-  const playerBoard = createBoard(size, ships);
-  const botBoard = createBoard(size, ships);
+  const playerBoard = Array.from({ length: size }, () => Array(size).fill(null));
+  let botBoard = null;
   const playerShots = Array.from({ length: size }, () => Array(size).fill(null));
   const botShots = Array.from({ length: size }, () => Array(size).fill(null));
-  let active = true;
+  let active = false;
+  let placing = true;
+  let currentShipIndex = 0;
+  let horizontal = true;
 
   const wrap = document.createElement('div');
-  wrap.style.display = 'grid';
-  wrap.style.gridTemplateColumns = '1fr 1fr';
-  wrap.style.gap = '16px';
-
-  const playerGrid = createGrid(playerBoard, true);
-  const botGrid = createGrid(botBoard, false);
+  wrap.className = 'battleship-wrap';
 
   const status = document.createElement('div');
   status.className = 'status';
-  status.textContent = 'Твой ход: кликай по полю бота.';
+  status.textContent =
+    'Расставь свои корабли. Клик — поставить, кнопка ниже меняет направление.';
+
+  const rotateBtn = document.createElement('button');
+  rotateBtn.textContent = 'Повернуть корабль';
+
+  const controls = document.createElement('div');
+  controls.className = 'controls';
+  controls.append(rotateBtn);
+
+  const playerBlock = document.createElement('div');
+  const botBlock = document.createElement('div');
+  const playerLabel = document.createElement('div');
+  const botLabel = document.createElement('div');
+  playerLabel.className = 'board-label';
+  botLabel.className = 'board-label';
+  playerLabel.textContent = 'Твоё поле';
+  botLabel.textContent = 'Поле бота';
+
+  const playerGrid = createGrid(playerBoard, true);
+  const botGrid = createGrid(playerBoard, false);
+
+  playerBlock.append(playerLabel, playerGrid);
+  botBlock.append(botLabel, botGrid);
+  wrap.append(playerBlock, botBlock);
 
   function createGrid(board, showShips) {
     const grid = document.createElement('div');
     grid.className = 'board';
     grid.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
-    grid.style.gap = '4px';
+    grid.style.gap = '2px';
 
     for (let r = 0; r < size; r++) {
       for (let c = 0; c < size; c++) {
         const cell = document.createElement('div');
         cell.className = 'cell';
-        cell.style.width = '46px';
-        cell.style.height = '46px';
+        cell.style.width = '44px';
+        cell.style.height = '44px';
         if (showShips && board[r][c] === 'S') {
           cell.style.background = 'rgba(62, 167, 160, 0.3)';
         }
@@ -631,6 +653,15 @@ function initBattleship(container) {
       }
     }
     return grid;
+  }
+
+  function refreshPlayerGrid() {
+    qsa('.cell', playerGrid).forEach((cell) => {
+      const r = Number(cell.dataset.r);
+      const c = Number(cell.dataset.c);
+      cell.style.background =
+        playerBoard[r][c] === 'S' ? 'rgba(62, 167, 160, 0.35)' : 'rgba(255,255,255,0.9)';
+    });
   }
 
   function renderShots() {
@@ -648,8 +679,53 @@ function initBattleship(container) {
     });
   }
 
+  function canPlaceShip(r, c, len) {
+    if (horizontal) {
+      if (c + len > size) return false;
+      for (let i = 0; i < len; i++) if (playerBoard[r][c + i]) return false;
+    } else {
+      if (r + len > size) return false;
+      for (let i = 0; i < len; i++) if (playerBoard[r + i][c]) return false;
+    }
+    return true;
+  }
+
+  function placeShip(r, c, len) {
+    if (horizontal) {
+      for (let i = 0; i < len; i++) playerBoard[r][c + i] = 'S';
+    } else {
+      for (let i = 0; i < len; i++) playerBoard[r + i][c] = 'S';
+    }
+  }
+
+  playerGrid.addEventListener('click', (e) => {
+    if (!placing) return;
+    const cell = e.target.closest('.cell');
+    if (!cell) return;
+    const r = Number(cell.dataset.r);
+    const c = Number(cell.dataset.c);
+    const len = ships[currentShipIndex];
+    if (!canPlaceShip(r, c, len)) return;
+    placeShip(r, c, len);
+    currentShipIndex += 1;
+    refreshPlayerGrid();
+    if (currentShipIndex >= ships.length) {
+      placing = false;
+      active = true;
+      botBoard = createBoard(size, ships);
+      status.textContent = 'Твой ход: кликай по полю бота.';
+    } else {
+      status.textContent = `Поставь корабль длиной ${ships[currentShipIndex]}.`;
+    }
+  });
+
+  rotateBtn.addEventListener('click', () => {
+    horizontal = !horizontal;
+    rotateBtn.textContent = horizontal ? 'Повернуть корабль' : 'Повернуть обратно';
+  });
+
   botGrid.addEventListener('click', (e) => {
-    if (!active) return;
+    if (!active || placing) return;
     const cell = e.target.closest('.cell');
     if (!cell) return;
     const r = Number(cell.dataset.r);
@@ -697,8 +773,8 @@ function initBattleship(container) {
     renderShots();
   }
 
-  wrap.append(playerGrid, botGrid);
-  container.append(wrap, status);
+  status.textContent = `Поставь корабль длиной ${ships[currentShipIndex]}.`;
+  container.append(wrap, controls, status);
 }
 
 function createBoard(size, ships) {
@@ -788,6 +864,11 @@ function initHangman(container) {
   let attempts = 6;
   const guessed = new Set();
 
+  const canvas = document.createElement('canvas');
+  canvas.width = 200;
+  canvas.height = 220;
+  const ctx = canvas.getContext('2d');
+
   const wordEl = document.createElement('h3');
   const status = document.createElement('div');
   status.className = 'status';
@@ -813,6 +894,7 @@ function initHangman(container) {
       .join(' ');
     used.textContent = `Использовано: ${Array.from(guessed).join(', ')}`;
     status.textContent = `Попыток осталось: ${attempts}`;
+    drawHangman(6 - attempts);
   }
 
   btn.addEventListener('click', () => {
@@ -831,8 +913,58 @@ function initHangman(container) {
     render();
   });
 
+  function drawHangman(fails) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = '#2f2a25';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(20, 200);
+    ctx.lineTo(140, 200);
+    ctx.moveTo(60, 200);
+    ctx.lineTo(60, 20);
+    ctx.lineTo(120, 20);
+    ctx.lineTo(120, 40);
+    ctx.stroke();
+
+    if (fails > 0) {
+      ctx.beginPath();
+      ctx.arc(120, 60, 16, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (fails > 1) {
+      ctx.beginPath();
+      ctx.moveTo(120, 76);
+      ctx.lineTo(120, 120);
+      ctx.stroke();
+    }
+    if (fails > 2) {
+      ctx.beginPath();
+      ctx.moveTo(120, 90);
+      ctx.lineTo(98, 110);
+      ctx.stroke();
+    }
+    if (fails > 3) {
+      ctx.beginPath();
+      ctx.moveTo(120, 90);
+      ctx.lineTo(142, 110);
+      ctx.stroke();
+    }
+    if (fails > 4) {
+      ctx.beginPath();
+      ctx.moveTo(120, 120);
+      ctx.lineTo(100, 150);
+      ctx.stroke();
+    }
+    if (fails > 5) {
+      ctx.beginPath();
+      ctx.moveTo(120, 120);
+      ctx.lineTo(140, 150);
+      ctx.stroke();
+    }
+  }
+
   render();
-  container.append(wordEl, status, controls, used);
+  container.append(canvas, wordEl, status, controls, used);
 }
 
 function initBilliard(container) {
@@ -918,6 +1050,17 @@ function initBilliard(container) {
 
     drawBall(cue, '#ff7a59');
     drawBall(target, '#3ea7a0');
+
+    if (turn === 'player' && isStopped()) {
+      const angle = (Number(angleInput.value) * Math.PI) / 180;
+      const length = 60;
+      ctx.strokeStyle = '#8b5a2b';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(cue.x - Math.cos(angle) * 8, cue.y - Math.sin(angle) * 8);
+      ctx.lineTo(cue.x - Math.cos(angle) * length, cue.y - Math.sin(angle) * length);
+      ctx.stroke();
+    }
   }
 
   function drawBall(ball, color) {
@@ -942,12 +1085,7 @@ function initBilliard(container) {
       return;
     }
 
-    if (
-      Math.abs(cue.vx) < 0.01 &&
-      Math.abs(cue.vy) < 0.01 &&
-      Math.abs(target.vx) < 0.01 &&
-      Math.abs(target.vy) < 0.01
-    ) {
+    if (isStopped()) {
       if (turn === 'bot' && botPending) {
         botPending = false;
         botShot();
@@ -959,6 +1097,15 @@ function initBilliard(container) {
         status.textContent = `Раунд ${round}/${maxRounds}. Твой ход.`;
       }
     }
+  }
+
+  function isStopped() {
+    return (
+      Math.abs(cue.vx) < 0.01 &&
+      Math.abs(cue.vy) < 0.01 &&
+      Math.abs(target.vx) < 0.01 &&
+      Math.abs(target.vy) < 0.01
+    );
   }
 
   function moveBall(ball) {

@@ -266,6 +266,18 @@ body {
   border: 1px dashed rgba(31, 29, 26, 0.15);
 }
 
+.battleship-wrap {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.board-label {
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: rgba(31, 29, 26, 0.7);
+}
+
 .game-placeholder {
   display: grid;
   place-items: center;
@@ -410,7 +422,7 @@ body {
 
 .board {
   display: grid;
-  gap: 6px;
+  gap: 2px;
   justify-content: center;
 }
 
@@ -432,8 +444,8 @@ body {
 }
 
 .board-7x6 .cell {
-  width: 48px;
-  height: 48px;
+  width: 46px;
+  height: 46px;
 }
 
 .status {

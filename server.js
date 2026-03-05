@@ -2,13 +2,24 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
-import crypto from 'crypto';
+import dotenv from 'dotenv';
+import { spawn } from 'child_process';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+dotenv.config();
+
 const app = express();
 const PORT = process.env.PORT || 3000;
+const HOST = process.env.HOST || '127.0.0.1';
+
+// Ensure outbound calls to GigaChat don't go through a stale local proxy.
+delete process.env.HTTPS_PROXY;
+delete process.env.https_proxy;
+delete process.env.HTTP_PROXY;
+delete process.env.http_proxy;
+process.env.NO_PROXY = 'ngw.devices.sberbank.ru,gigachat.devices.sberbank.ru';
 
 app.use(express.json({ limit: '2mb' }));
 
@@ -46,6 +57,52 @@ function listMedia(dir) {
     .map((f) => f);
 }
 
+function runPythonGigaChat(payload) {
+  return new Promise((resolve, reject) => {
+    const scriptPath = path.join(__dirname, 'gigachat_client.py');
+    const child = spawn('python3', [scriptPath], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: process.env,
+    });
+
+    let stdout = '';
+    let stderr = '';
+
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk.toString('utf8');
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk.toString('utf8');
+    });
+    child.on('error', (err) => reject(err));
+    child.on('close', (code) => {
+      if (code !== 0) {
+        return reject(
+          new Error(
+            `python_exit_${code}: ${stderr.trim() || 'no stderr output'}`
+          )
+        );
+      }
+      try {
+        const parsed = JSON.parse(stdout);
+        if (parsed.error) {
+          return reject(
+            new Error(parsed.details || parsed.error || 'python_error')
+          );
+        }
+        return resolve(parsed.reply);
+      } catch (err) {
+        return reject(
+          new Error(`bad_json: ${err.message}; stdout=${stdout.trim()}`)
+        );
+      }
+    });
+
+    child.stdin.write(JSON.stringify(payload));
+    child.stdin.end();
+  });
+}
+
 app.get('/api/media', (req, res) => {
   const type = req.query.type;
   const map = {
@@ -76,85 +133,18 @@ app.post('/api/chat', async (req, res) => {
       });
     }
 
-    const gigaAuthUrl =
-      process.env.GIGACHAT_AUTH_URL ||
-      'https://ngw.devices.sberbank.ru:9443/api/v2/oauth';
-    const gigaApiUrl =
-      process.env.GIGACHAT_API_URL ||
-      'https://gigachat.devices.sberbank.ru/api/v1/chat/completions';
-    const authKey = process.env.GIGACHAT_AUTH_KEY;
-    const clientId = process.env.GIGACHAT_CLIENT_ID;
-    const clientSecret = process.env.GIGACHAT_CLIENT_SECRET;
-    const scope = process.env.GIGACHAT_SCOPE || 'GIGACHAT_API_PERS';
-
-    if (!authKey && (!clientId || !clientSecret)) {
-      return res.json({
-        reply:
-          'Сервис психолога временно недоступен. Администратор не настроил ключи доступа. Попробуй позже.',
-      });
-    }
-
-    const rqUid = crypto.randomUUID();
-    const authHeader = authKey
-      ? `Bearer ${authKey}`
-      : 'Basic ' + Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
-
-    const authResp = await fetch(gigaAuthUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        Accept: 'application/json',
-        RqUID: rqUid,
-        Authorization: authHeader,
-      },
-      body: new URLSearchParams({
-        scope,
-      }),
+    const systemPrompt = 'Ты психолог, отвечай нормально';
+    const reply = await runPythonGigaChat({
+      system_prompt: systemPrompt,
+      messages,
     });
-
-    if (!authResp.ok) {
-      const text = await authResp.text();
-      return res.status(502).json({ error: 'auth_failed', details: text });
-    }
-
-    const authData = await authResp.json();
-    const token = authData.access_token;
-
-    const systemPrompt =
-      'Ты — бережный и внимательный психолог для школьников. Давай мягкие, практичные советы, поддерживай, задавай уточняющие вопросы. Не поощряй вред и опасные действия. Если вопрос неподобающий, попроси переформулировать.';
-
-    const payload = {
-      model: process.env.GIGACHAT_MODEL || 'GigaChat',
-      messages: [
-        { role: 'system', content: systemPrompt },
-        ...messages,
-      ],
-      temperature: 0.7,
-      max_tokens: 700,
-    };
-
-    const chatResp = await fetch(gigaApiUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(payload),
-    });
-
-    if (!chatResp.ok) {
-      const text = await chatResp.text();
-      return res.status(502).json({ error: 'chat_failed', details: text });
-    }
-
-    const chatData = await chatResp.json();
-    const reply =
-      chatData.choices?.[0]?.message?.content ||
-      'Мне важно тебя поддержать. Скажи чуть подробнее, что случилось?';
-
     return res.json({ reply });
   } catch (err) {
-    return res.status(500).json({ error: 'server_error' });
+    console.error('Chat API error:', err);
+    return res.status(502).json({
+      error: 'chat_failed',
+      details: err?.message || String(err),
+    });
   }
 });
 
@@ -162,6 +152,6 @@ app.use((req, res) => {
   res.sendFile(path.join(publicDir, 'index.html'));
 });
 
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+app.listen(PORT, HOST, () => {
+  console.log(`Server running on http://${HOST}:${PORT}`);
 });
